@@ -5,6 +5,7 @@ import { whole, behind, sample } from './view.js'
 import { shape, wav, rate, silence } from './sound.js'
 import { pauseAfter } from './core.js'
 import { tr } from './words.js'
+import { startSync } from './sync.js'
 
 const root = document.getElementById('murmur'), paint = document.querySelector('meta[name=theme-color]')
 const phone = /iPhone|iPad|iPod/.test(navigator.userAgent) || navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1, installed = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches
@@ -34,13 +35,19 @@ sample.toggle = async () => {
   try { if (!raw) { const r = []; for (const l of lines) r.push(await narrator.speak(l)); raw = r } if (my !== turn) return; app.sample = 'playing'; draw(); await put(0) } catch (e) { if (my === turn && e?.name !== 'AbortError') { app.sample = 'off'; say(e instanceof narrator.Trouble ? e.message : tr('The sample couldn’t be played.')) } }
 }
 
-await begin(); draw()
+await begin(); draw(); startSync()
 self.murmur = { app, way, player, narrator, prefs, draw }
 
 // ---- Without the internet, and with all of the phone's speed
 if ('serviceWorker' in navigator && !location.search.includes('plain')) {
   let used = false; addEventListener('pointerdown', () => used = true, { once: true })
-  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(e => console.warn(e))
+  // A new version steps in by itself, but never under someone's hands: only while Murmur has just been opened and nothing has been touched yet.
+  let touched = false, left = 0, asked = false, looked = Date.now(); addEventListener('pointerdown', () => touched = true)
+  const renew = reg => { if (asked || touched || !reg.waiting || !navigator.serviceWorker.controller || document.hidden || player.playing || app.importing || app.downloads.length || way.sheet || narrator.voice.state === 'getting') return; asked = true; navigator.serviceWorker.addEventListener('controllerchange', () => { player.save(); location.reload() }, { once: true }); reg.waiting.postMessage('now') }
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => {
+    renew(reg); reg.addEventListener('updatefound', () => { const w = reg.installing; w?.addEventListener('statechange', () => { if (w.state === 'installed') renew(reg) }) })
+    document.addEventListener('visibilitychange', () => { if (document.hidden) { left = Date.now(); return } if (Date.now() - left > 300_000) { touched = false; renew(reg) } if (Date.now() - looked > 1_800_000) { looked = Date.now(); reg.update().catch(() => { }) } })
+  }, e => console.warn(e))
   // The first visit has no helper yet; with it, the voice may use several parts of the processor at once.
   navigator.serviceWorker.ready.then(async () => { if (!navigator.serviceWorker.controller) await new Promise(y => navigator.serviceWorker.addEventListener('controllerchange', y, { once: true })); if (!crossOriginIsolated && !sessionStorage.again && !used && !player.playing && narrator.voice.state !== 'getting') { sessionStorage.again = 1; location.reload() } })
 }

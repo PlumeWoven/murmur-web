@@ -20,7 +20,9 @@ export const way = app.way
 let drawing = false, drawer = () => { }; export const draws = f => drawer = f
 export function draw() { if (drawing) return; drawing = true; const go = () => { drawing = false; drawer() }; document.hidden ? setTimeout(go, 200) : requestAnimationFrame(go) }
 export const book = id => app.books?.find(b => b.id === id), progress = b => b.progress ?? {}
-export const say = (text, action, act) => { const m = app.message = { text, action, act }; draw(); setTimeout(() => { if (app.message === m) { app.message = null; draw() } }, action ? 5000 : 3500) }
+export const say = (text, action, act, long = 5000) => { const m = app.message = { text, action, act }; draw(); setTimeout(() => { if (app.message === m) { app.message = null; draw() } }, action ? long : 3500) }
+/** Called whenever something changes that other devices should know: a mark, a place, a day or a book. */
+export const touched = { now() { } }
 export const toast = t => { app.toast = t; draw(); setTimeout(() => { if (app.toast === t) { app.toast = null; draw() } }, 1800) }
 const trouble = e => { console.warn(e); return e instanceof BookError || e instanceof narrator.Trouble ? tr(e.message) : e?.name === 'QuotaExceededError' ? tr('There isn’t enough space left on this device.') : null }
 
@@ -35,7 +37,7 @@ export async function stuff(id) {
 }
 narrator.host.get = async id => book(id) ? { ...await stuff(id) } : null
 const later = new Map()
-const store = (b, soon) => { clearTimeout(later.get(b.id)); const go = () => { later.delete(b.id); if (book(b.id) === b || b.removed) db.put('books', b) }; soon ? go() : later.set(b.id, setTimeout(go, 1500)) }
+export const store = (b, soon) => { clearTimeout(later.get(b.id)); const go = () => { later.delete(b.id); if (book(b.id) === b || b.removed) return db.put('books', b) }; return soon ? go() : void later.set(b.id, setTimeout(go, 1500)) }
 narrator.host.rendered = (id, i, words) => {
   player.rendered(id, i, words); stuff(id).then(s => { if (s) tally(book(id), s.times) })
 }
@@ -83,7 +85,7 @@ async function add(file) {
   app.books.push(b); fresh(); return [b.title, 'new']
 }
 async function wear(b, bytes) { const c = await dress(b, bytes); if (!c) return false; await db.put('covers', c, b.id); store(b, true); if (player.isOpen(b.id)) tellPhone(); draw(); return true }
-const fresh = () => { app.passages = []; app.over = false }
+const fresh = () => { app.passages = []; app.over = false; touched.now('book') }
 export async function addFiles(files) {
   if (!files.length || app.importing) return; app.importing = true; draw(); let added = 0, had = 0, covers = 0, last = ''; const problems = []
   await Promise.all([document.fonts.load('600 40px Literata'), document.fonts.load('400 20px Onest')]).catch(() => { })
@@ -98,7 +100,7 @@ export const choose = () => chooser('.epub,application/epub+zip,.zip,application
 export const changeCover = b => chooser('image/*', false, async ([f]) => { if (!f || !await wear(b, new Uint8Array(await f.arrayBuffer()))) say(tr('That picture couldn’t be opened.')) })
 
 export function setFinished(b, on) {
-  const open = player.isOpen(b.id); if (open) player.close(false); b.progress = { ...progress(b), finished: on, started: true, at: Date.now(), ...(on ? {} : { chunk: 0, offset: 0, position: 0 }) }; store(b, true); if (open && !on) load(b.id); draw()
+  const open = player.isOpen(b.id); if (open) player.close(false); b.progress = { ...progress(b), finished: on, started: true, at: Date.now(), ...(on ? {} : { chunk: 0, offset: 0, position: 0 }) }; store(b, true); if (open && !on) load(b.id); draw(); touched.now('mark')
 }
 export async function clearAudio(id) {
   narrator.stop(id); const b = book(id), s = await stuff(id); if (!b || !s) return; const times = { v: Math.random(), ms: Int32Array.from(s.chunks, c => estimate(c.t)), done: new Uint8Array(s.chunks.length) }
@@ -121,9 +123,9 @@ export async function download(id) {
 export function cancelDownload(id) { app.downloads = app.downloads.filter(x => x !== id); draw() }
 
 // ---- Marks: { id, book, chunk, kind: mark, quote or place, start, end, text, note, at, offset }
-export const mark = async m => { m = { note: '', at: Date.now(), ...m }; const { id, ...rest } = m; m.id = await db.put('marks', id ? m : rest); app.marks.push(m); draw(); return m }
-export const setNote = (m, note) => { if (m.note === note) return; m.note = note; db.put('marks', m); draw() }
-export function unmark(m) { app.marks = app.marks.filter(x => x !== m); db.del('marks', m.id); say(tr(m.kind === 'place' ? 'Bookmark removed' : m.kind === 'quote' ? 'Quote removed' : 'Highlight removed'), tr('Undo'), () => mark(m)) }
+export const mark = async m => { m = { note: '', at: Date.now(), ...m }; const { id, ...rest } = m; m.id = await db.put('marks', id ? m : rest); app.marks.push(m); draw(); touched.now('mark'); return m }
+export const setNote = (m, note) => { if (m.note === note) return; m.note = note; m.noteAt = Math.max(Date.now(), (m.noteAt ?? 0) + 1); db.put('marks', m); draw(); touched.now('mark') }
+export function unmark(m) { app.marks = app.marks.filter(x => x !== m); db.del('marks', m.id); touched.now('mark'); say(tr(m.kind === 'place' ? 'Bookmark removed' : m.kind === 'quote' ? 'Quote removed' : 'Highlight removed'), tr('Undo'), () => mark(m)) }
 export function bookmark() { const [i, ms] = player.live(), c = player.chunks[i], w = player.wordsOf(i); let at = 0; for (let k = 0; k < w.length; k += 4) if (w[k + 2] <= ms) at = w[k]; const s = c.s.findLast(s => s[0] <= at) ?? c.s[0]; mark({ kind: 'place', book: player.book.id, chunk: i, offset: ms, text: c.t.slice(...s).slice(0, 140) }); toast(tr('Bookmark saved')) }
 
 export const toggleList = (l, id) => { l.books = l.books.includes(id) ? l.books.filter(x => x !== id) : [...l.books, id]; db.put('lists', l); draw() }
@@ -169,7 +171,7 @@ export async function morePassages() {
 export const myStreaks = () => streaks(app.days, app.day, (new Intl.Locale(navigator.language).getWeekInfo?.() ?? new Intl.Locale(navigator.language).weekInfo)?.firstDay ?? 1)
 function dayOf(date) { let d = app.days.find(d => d.date === date); if (!d) app.days.push(d = { date, ms: 0, books: {} }); return d }
 player.listened = (date, ms, id) => { const d = dayOf(date); d.ms += ms; d.books[id] = (d.books[id] ?? 0) + ms; db.put('days', d) }
-player.saving = (b, p) => { b.progress = p; store(b, p.at !== player._at); player._at = p.at }
+player.saving = (b, p) => { b.progress = p; store(b, p.at !== player._at); player._at = p.at; touched.now('place') }
 player.prefs = prefs; player.changed = () => { if (player.playing) app.recap = null; draw() }
 function appeared() {
   app.day = today(); db.put('days', dayOf(app.day)); narrator.warm(); if (app.recap || player.playing) return draw()
@@ -197,7 +199,7 @@ for (const k of ['language', 'pauses', 'depth', 'warmth']) settle(k, kept[k], ke
 
 export async function begin() {
   const [books, marks, days, lists] = await Promise.all(['books', 'marks', 'days', 'lists'].map(s => db.all(s))); Object.assign(app, { marks, days, lists, books: books.filter(b => !b.removed) }); for (const b of books) if (b.removed) purge(b.id)
-  narrator.voice.tell = draw; await narrator.checkVoice(); if (prefs.lastBook && book(prefs.lastBook)) await load(prefs.lastBook); appeared(); if (narrator.voice.state === 'none' && app.books.length) narrator.getVoice().catch(() => { })
+  narrator.voice.tell = draw; await narrator.checkVoice(); if (prefs.lastBook && book(prefs.lastBook)) { await load(prefs.lastBook); app.restored = prefs.lastBook } appeared(); if (narrator.voice.state === 'none' && app.books.length) narrator.getVoice().catch(() => { })
   systemDark.addEventListener('change', draw); speechSynthesis?.addEventListener?.('voiceschanged', draw)
   document.addEventListener('visibilitychange', () => { if (document.hidden) { player.save(); for (const [id, t] of later) { clearTimeout(t); const b = book(id); if (b) db.put('books', b) } later.clear() } else appeared() }); addEventListener('pagehide', () => player.save())
 }
