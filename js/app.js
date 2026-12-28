@@ -4,7 +4,7 @@ import * as narrator from './narrator.js'
 import { player, artwork, tellPhone, audio } from './player.js'
 import { silence } from './sound.js'
 import { split, estimate, genres, accent, ambient, fallback, css, dice, pick, shuffle, findLine, goodLine, today, streaks, hash } from './core.js'
-import { readEpub, BookError } from './epub.js'
+import { readEpub, BookError, booksIn } from './epub.js'
 import { tr, language, written, capital } from './words.js'
 
 const standard = { sort: 'Recent', filters: [], lists: [], genres: [], appTheme: 'Auto', theme: 'Light', textSize: 2, highlight: 'Both', typeface: 'Literata', spacing: 'Normal#lines', skipBack: 15, skipForward: 30, progressInBook: false, sleepAtChapterEnd: false, lastBook: 0, depth: 0, warmth: 0, pauses: 'NORMAL', recapped: 0, language: 'ENGLISH', daily: null, recent: [], here: false }
@@ -87,13 +87,14 @@ const fresh = () => { app.passages = []; app.over = false }
 export async function addFiles(files) {
   if (!files.length || app.importing) return; app.importing = true; draw(); let added = 0, had = 0, covers = 0, last = ''; const problems = []
   await Promise.all([document.fonts.load('600 40px Literata'), document.fonts.load('400 20px Onest')]).catch(() => { })
-  for (const f of files) try { const [t, what] = await add(f); if (what === 'known') had++; else { last = t; what === 'new' ? added++ : covers++ } draw() } catch (e) { const m = trouble(e) ?? tr('One file couldn’t be opened.'); if (!problems.includes(m)) problems.push(m) }
+  const each = []; for (const f of files) try { each.push(...await booksIn(f) ?? [f]) } catch { each.push(f) }
+  for (const f of each) try { const [t, what] = await add(f); if (what === 'known') had++; else { last = t; what === 'new' ? added++ : covers++ } draw() } catch (e) { const m = trouble(e) ?? tr('One file couldn’t be opened.'); if (!problems.includes(m)) problems.push(m) }
   app.importing = false; const already = had === 1 ? tr('1 was already in your library') : tr('{0} were already in your library', had), said = []
-  if (added) said.push((added === 1 ? tr('Added “{0}”', last) : tr('Added {0} books', added)) + (had ? `. ${already}.` : '')); else if (covers) said.push(covers === 1 ? tr('New cover for “{0}”', last) : tr('{0} new covers', covers)); else if (had) said.push(files.length === 1 ? tr('That book is already in your library') : tr('No new books. {0}.', already))
+  if (added) said.push((added === 1 ? tr('Added “{0}”', last) : tr('Added {0} books', added)) + (had ? `. ${already}.` : '')); else if (covers) said.push(covers === 1 ? tr('New cover for “{0}”', last) : tr('{0} new covers', covers)); else if (had) said.push(each.length === 1 ? tr('That book is already in your library') : tr('No new books. {0}.', already))
   say([...said, ...problems].join(' ')); if (added) { navigator.storage?.persist?.().catch(() => { }); narrator.getVoice().then(narrator.warm, e => say(e.message)) }
 }
 const chooser = (accept, many, f) => { const i = document.createElement('input'); i.type = 'file'; i.accept = accept; i.multiple = many; i.style.display = 'none'; i.onchange = () => { f([...i.files]); i.remove() }; i.oncancel = () => i.remove(); document.body.append(i); i.click() }
-export const choose = () => chooser('.epub,application/epub+zip', true, addFiles)
+export const choose = () => chooser('.epub,application/epub+zip,.zip,application/zip', true, addFiles)
 export const changeCover = b => chooser('image/*', false, async ([f]) => { if (!f || !await wear(b, new Uint8Array(await f.arrayBuffer()))) say(tr('That picture couldn’t be opened.')) })
 
 export function setFinished(b, on) {

@@ -10,11 +10,17 @@ export async function unzip(buffer) {
     const n = v.getUint16(at + 28, true); files.set(new TextDecoder().decode(new Uint8Array(buffer, at + 46, n)), { how: v.getUint16(at + 10, true), size: v.getUint32(at + 20, true), full: v.getUint32(at + 24, true), at: v.getUint32(at + 42, true) }); at += 46 + n + v.getUint16(at + 30, true) + v.getUint16(at + 32, true)
   }
   const low = new Map([...files.keys()].map(k => [k.toLowerCase(), k]))
-  return async p => {
+  const read = async p => {
     const f = files.get(p) ?? files.get(low.get(p.toLowerCase())); if (!f) return null; if (f.full > 64 << 20) no('This EPUB has a part that is too large to open.')
     const from = f.at + 30 + v.getUint16(f.at + 26, true) + v.getUint16(f.at + 28, true), raw = new Uint8Array(buffer, from, f.size)
     return f.how ? new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()) : raw
   }
+  read.names = [...files.keys()]; return read
+}
+/** The books in a zip that holds several. Null for a book, or anything else. */
+export async function booksIn(file) {
+  if (!/\.zip$/i.test(file.name)) return null; const read = await unzip(await file.arrayBuffer()), names = read.names.filter(n => /\.epub$/i.test(n) && !/(^|\/)(\._|__MACOSX)/.test(n))
+  return names.length ? names.map(n => ({ name: n, arrayBuffer: async () => { const b = await read(n); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) } })) : null
 }
 function decode(b) {
   if (b[0] === 0xFF && b[1] === 0xFE) return new TextDecoder('utf-16le').decode(b); if (b[0] === 0xFE && b[1] === 0xFF) return new TextDecoder('utf-16be').decode(b)
