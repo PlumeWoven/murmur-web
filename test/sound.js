@@ -1,0 +1,9 @@
+//step a click in three passages must come back exactly where it was put
+const { pack, join, shape } = await import('/js/sound.js'), clicks = [2400, 9000, 30000], raw = clicks.map(c => { const x = new Float32Array(48000); for (let i = 0; i < 40; i++) x[c + i] = Math.sin(i * .8) * .9; return x }), p = []; for (const x of raw) p.push(await pack(x));
+const blob = join(p), ctx = new OfflineAudioContext(1, 24000, 24000), d = (await ctx.decodeAudioData(await blob.arrayBuffer())).getChannelData(0), out = []; let base = 0;
+for (const [i, c] of clicks.entries()) { const a = Math.round((base + c / 24) * 24), w = d.subarray(Math.max(0, a - 4000), a + 4000); let at = 0; w.forEach((v, k) => { if (Math.abs(v) > Math.abs(w[at])) at = k }); out.push(Math.round((Math.max(0, a - 4000) + at - a - 15) / 24 * 10) / 10); base += p[i].ms }
+const el = new Audio(URL.createObjectURL(blob)); await new Promise((y, n) => { el.onloadedmetadata = y; el.onerror = () => n(Error('audio element refuses it')) });
+return `off by ${out} ms; decoded ${(d.length / 24).toFixed(0)} ms, element says ${(el.duration * 1000).toFixed(0)}, planned ${base.toFixed(0)}, ${blob.size} bytes ${blob.type}`
+//step depth changes pitch, not length
+const { shape: sh } = await import('/js/sound.js'), tone = Float32Array.from({ length: 48000 }, (_, i) => Math.sin(2 * Math.PI * 200 * i / 24000) * .5), hz = x => { let n = 0; for (let i = 12001; i < 36000; i++) if (x[i - 1] < 0 && x[i] >= 0) n++; return n }, rms = x => Math.sqrt(x.reduce((s, v) => s + v * v, 0) / x.length);
+const t = performance.now(), deep = sh(tone, 5, 0), high = sh(tone, -5, 0), ms = performance.now() - t, warm = sh(tone, 0, 5); near(deep.length, 48000, 0, 'length'); near(hz(deep), 168, 3, 'deep'); near(hz(high), 238, 3, 'high'); return `200 Hz becomes ${hz(deep)} and ${hz(high)} Hz in ${Math.round(ms / 2)} ms for 2 s; warm ${rms(warm).toFixed(2)} of ${rms(tone).toFixed(2)}`

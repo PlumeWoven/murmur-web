@@ -1,0 +1,1 @@
+await until(() => window.murmur?.app?.books, 'start'); await navigator.serviceWorker.ready; for (let i = 0; i < 100 && (await navigator.serviceWorker.getRegistration()).installing; i++) await sleep(100); await sleep(1500); const r = await navigator.serviceWorker.getRegistration(); return `waiting ${!!r.waiting}`

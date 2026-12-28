@@ -1,0 +1,12 @@
+const sleep = ms => new Promise(y => setTimeout(y, ms)), M = window.murmur, all = s => [...document.querySelectorAll(s)], shown = e => { const r = e.getBoundingClientRect(); return r.width && r.height && !e.closest('[hidden],[inert]') }
+const text = () => all('#murmur *').filter(e => shown(e) && [...e.childNodes].some(n => n.nodeType === 3)).map(e => [...e.childNodes].filter(n => n.nodeType === 3).map(n => n.data).join('')).join(' | ')
+const until = async (f, what, ms = 20000) => { const t = performance.now(); for (; ;) { const v = await f(); if (v) return v; if (performance.now() - t > ms) throw Error('waited in vain for ' + what + '\n' + text().slice(0, 600)); await sleep(50) } }
+const find = (s, root = '#murmur') => all(`${root} button, ${root} a, ${root} [role=menuitem]`).filter(shown).find(e => (e.getAttribute('aria-label') ?? '') === s || e.textContent.trim() === s) ?? all(`${root} button, ${root} a`).filter(shown).find(e => (e.getAttribute('aria-label') ?? '').includes(s) || e.textContent.includes(s))
+const tap = async s => { (await until(() => find(s), 'button ' + s)).click(); await sleep(60) }
+const see = (s, ms) => until(() => text().includes(s), `“${s}”`, ms), check = (ok, what) => { if (!ok) throw Error('NOT SO: ' + what) }, back = async () => { history.back(); await sleep(350) }
+const type = async (q, v) => { const el = await until(() => all(q).find(shown), q); el.focus(); el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })) }
+const books = async (...n) => { const A = await import('/js/app.js'), f = await Promise.all(n.map(async x => new File([await (await fetch('/test/' + x)).blob()], x))); await A.addFiles(f) }
+if (!document.getElementById('calm')) { const s = document.createElement('style'); s.id = 'calm'; s.textContent = '*{animation:none!important;transition:none!important}'; document.head.append(s) }
+const ready = async (...n) => { await until(() => M?.app, 'start'); if (!M.prefs.here) { M.prefs.here = true; await sleep(100) } await books(...n); await until(() => M.narrator.voice.state === 'ready', 'voice', 30000) }
+const P = M?.player, near = (a, b, by, what) => check(Math.abs(a - b) <= by, `${what}: ${a} is not ${b}`)
+const put = (r, p, a, z) => { const w = document.createTreeWalker(p, 4); let n, at = 0, begun = false; while ((n = w.nextNode())) { if (!begun && a < at + n.length) { r.setStart(n, a - at); begun = true } if (begun && z <= at + n.length) { r.setEnd(n, z - at); return } at += n.length } }

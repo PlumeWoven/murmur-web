@@ -1,0 +1,6 @@
+Murmur uses these works by others.
+
+Phonon speech model with the voice "Spencer", and the engine that runs it (github.com/gradium-ai/xn-ptts): Apache License 2.0
+Onest, Literata and Atkinson Hyperlegible typefaces: SIL Open Font License 1.1, in this folder
+Open English WordNet 2025 (en-word.net), shortened, for the meanings of words: Creative Commons Attribution 4.0, in this folder
+The Apache License 2.0 is in Phonon-LICENSE.txt
