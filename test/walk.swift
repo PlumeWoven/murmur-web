@@ -1,5 +1,5 @@
 // Walks through the web app in WebKit, the engine Safari uses, at the size of an iPhone and without sound.
-// walk <address> <steps.js> <folder for pictures>. The steps are JavaScript; a line "//shot name" takes a picture.
+// walk <address> <steps.js> <folder for pictures>. The steps are JavaScript; a line "//shot name" takes a picture, and "//press x y" and "//release x y" are a real press, which scripts can't make.
 import AppKit
 import WebKit
 @MainActor final class Walk: NSObject, WKNavigationDelegate, WKScriptMessageHandler, WKUIDelegate {
@@ -47,6 +47,8 @@ Task { @MainActor in
     for l in try String(contentsOfFile: a[2], encoding: .utf8).components(separatedBy: "\n") {
         if l.hasPrefix("//shot ") { await run(); try? await Task.sleep(for: .milliseconds(450)); await k.shot(a[3] + "/" + l.dropFirst(7) + ".png") }
         else if l.hasPrefix("//step") { await run(); print(l.dropFirst(6)) }
+        else if l.hasPrefix("//press ") || l.hasPrefix("//release ") { await run(); let n = l.split(separator: " ").compactMap { Double($0) }, down = l.hasPrefix("//press")
+            let v = NSEvent.mouseEvent(with: down ? .leftMouseDown : .leftMouseUp, location: NSPoint(x: n[0], y: k.w.frame.height - n[1]), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: k.win.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: down ? 1 : 0)!; if down { k.w.mouseDown(with: v) } else { k.w.mouseUp(with: v) }; try? await Task.sleep(for: .milliseconds(300)) }
         else if l.hasPrefix("//reload") { await run(); await k.go(k.w.url!.absoluteString) }
         else if l.hasPrefix("//wait ") { await run(); try? await Task.sleep(for: .seconds(Double(l.dropFirst(7))!)) }
         else { part += l + "\n" }
