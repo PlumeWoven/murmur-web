@@ -4,6 +4,7 @@ import { app, prefs, draw, player as P, narrator, stuff, book } from './app.js'
 import { paragraphs } from './core.js'
 import { tr, language } from './words.js'
 import { sheet } from './view.js'
+import { glide } from './flight.js'
 
 const still = matchMedia('(prefers-reduced-motion: reduce)')
 const words = {}
@@ -41,7 +42,7 @@ class Sheet {
     for (const i of new Set([...was, ...parts].map(p => p[0]))) if (this.p[i]) this.colour(i)
   }
   colour(i) {
-    const t = this.paras[i].text, all = Object.entries(this.parts).flatMap(([k, ps]) => ps.filter(p => p[0] === i).map(([, a, z]) => [k, a, Math.min(z, t.length)])).filter(([, a, z]) => a < z)
+    const t = this.shown?.[i] ?? this.paras[i].text, all = Object.entries(this.parts).flatMap(([k, ps]) => ps.filter(p => p[0] === i).map(([, a, z]) => [k, a, Math.min(z, t.length)])).filter(([, a, z]) => a < z)
     const cuts = [...new Set([0, t.length, ...all.flatMap(([, a, z]) => [a, z])])].sort((a, b) => a - b), out = cuts.slice(0, -1).map((a, k) => { const text = t.slice(a, cuts[k + 1]), on = all.filter(p => p[1] <= a && p[2] > a).map(p => p[0]); if (!on.length) return text; const s = document.createElement('span'); s.className = on.join(' '); s.textContent = text; return s })
     this.p[i].firstChild.replaceChildren(...out)
   }
@@ -90,7 +91,7 @@ function follow(el, b) {
   page.moved = () => { spot = '' }; page.tap = (i, at) => { if (page.picked) return page.choose(null); me.following = true; const c = page.chunkAt(i, at); P.playFrom(c.chunk, c.char) }; page.chosen = () => { if (page.picked) me.following = false }
   const now = () => { const [c, ms] = P.live(), w = P.wordsOf(c), at = page.place(c); let k = -1; for (let j = 0; j < w.length && w[j + 2] <= ms; j += 4) k = j; if (k < 0 && w.length) k = 0; const a = k < 0 ? 0 : w[k], z = k < 0 ? 0 : w[k + 1], s = page.chunks[c].s.findLast(s => s[0] <= a) ?? page.chunks[c].s[0] ?? [0, 0]; return { i: at[0], a: a + at[1], z: z + at[1], s: s[0] + at[1], e: s[1] + at[1] } }
   /** Brings the spoken line a third of the way down the page. */
-  const scroll = (s, smooth) => { const b = page.range(s.i, s.a, Math.max(s.a + 1, s.z)).getClientRects()[0], o = el.getBoundingClientRect(); const y = b ? b.top - o.top + b.height / 2 : page.p[s.i].getBoundingClientRect().top - o.top; const to = Math.max(0, el.scrollTop + y - el.clientHeight / 3); if (Math.abs(to - el.scrollTop) > 2) el.scrollTo({ top: to, behavior: smooth && !still.matches && Math.abs(to - el.scrollTop) < el.clientHeight * 2 ? 'smooth' : 'instant' }); return b }
+  const scroll = (s, smooth) => { const b = page.range(s.i, s.a, Math.max(s.a + 1, s.z)).getClientRects()[0], o = el.getBoundingClientRect(); const y = b ? b.top - o.top + b.height / 2 : page.p[s.i].getBoundingClientRect().top - o.top; const to = Math.max(0, el.scrollTop + y - el.clientHeight / 3); if (Math.abs(to - el.scrollTop) > 2) { if (smooth && !still.matches && !document.hidden && Math.abs(to - el.scrollTop) < el.clientHeight * 2) glide(el, to); else { el._glide = null; el.scrollTop = to } } return b }
   const step = force => {
     if (!P.isOpen(b.id) || !el.isConnected) return; const s = now(), key = [s.i, s.a, s.s, prefs.highlight].join(); if (key === spot && !force) return; spot = key
     if (me.following) page.fill(s.i); if (s.i !== lastPara) { page.reach(s.i) } page.set('soft', [[s.i, s.e, 1e9]]); page.set('spoken', prefs.highlight === 'Sentence' || s.z <= s.a ? [] : [[s.i, s.a, s.z]]); if (!page.p[s.i]) { lastPara = s.i; return page.band([]) }
@@ -100,7 +101,7 @@ function follow(el, b) {
     const y = word[0]?.y ?? read[0]?.y ?? 0; if (me.following && (force || Math.abs(y - line) > 3)) scroll(s, !force); line = y
   }
   const loop = () => { if (!going) return; step(); P.playing && !document.hidden ? requestAnimationFrame(loop) : setTimeout(loop, 100) }
-  const byHand = () => { if (me.following) { me.following = false; draw() } }
+  const byHand = () => { el._glide = null; if (me.following) { me.following = false; draw() } }
   // Any scroll by hand hands control to the reader until they ask for it back. What they look at is narrated, so that tapping it starts at once.
   el.addEventListener('touchmove', () => { if (!page.picked) byHand() }, { passive: true }); el.addEventListener('wheel', byHand, { passive: true }); el.addEventListener('scroll', () => { clearTimeout(idle); if (!me.following) idle = setTimeout(() => { const o = el.getBoundingClientRect(), seen = []; page.p.forEach((p, i) => { const r = p.getBoundingClientRect(); if (r.bottom > o.top && r.top < o.bottom) page.paras[i].bases.forEach((_, k) => seen.push(page.paras[i].first + k)) }); P.lookAhead(seen) }, 300) }, { passive: true })
   me.again = () => { me.following = true; step(true); draw() }; me.stop = () => { going = false }; me.look = () => { page.marks(); const s = [prefs.textSize, prefs.typeface, prefs.spacing, prefs.highlight, el.clientWidth].join(); if (s !== style) { const first = !style; style = s; requestAnimationFrame(() => { step(true); if (first) setTimeout(() => step(true), 120) }) } if (!el.isConnected) me.stop() }
@@ -114,5 +115,5 @@ Object.defineProperty(passagePage, 'picked', { get: () => quiet?.page?.pick ?? n
 async function show(el, b, d, me) {
   const s = await stuff(b.id), c = b.chapters.find(c => d.chunk <= c.last); if (!s || !c || !el.isConnected) return; const chunks = s.chunks.slice(c.first, c.last + 1), page = me.page = new Sheet(el, b, paragraphs(chunks, c.first), chunks), [i, at] = page.place(d.chunk, d.start), whole = [i, at, Math.min(page.paras[i].text.length, at + d.end - d.start)]
   page.tap = (k, o) => { if (page.picked) return page.choose(null); const m = app.marks.find(m => { if (m.book !== b.id || m.kind === 'place') return false; const p = page.place(m.chunk, m.start); return p?.[0] === k && o >= p[1] && o < p[1] + m.end - m.start }); if (m) { const p = page.place(m.chunk, m.start); page.choose(k, p[1], p[1] + m.end - m.start) } else if (k === i && o >= whole[1] && o < whole[2]) page.choose(...whole) }
-  const go = () => { const r = page.range(...whole).getClientRects()[0], o = el.getBoundingClientRect(); if (r) el.scrollTop += r.top - o.top - el.clientHeight * .25 }; page.fill(i); page.p[i].scrollIntoView({ block: 'center' }); go(); requestAnimationFrame(go); page.choose(...whole); page.marks()
+  const go = () => { const r = page.range(...whole).getClientRects()[0], o = el.getBoundingClientRect(); if (r) el.scrollTop += r.top - o.top - el.clientHeight * .25 }; page.fill(i); page.p[i].scrollIntoView({ block: 'center' }); go(); page.choose(...whole); page.marks(); requestAnimationFrame(() => { const t = el.closest('.stage')?._me; if (t?.card) t.land(page, whole); else { go(); t?.land(page, whole) } })
 }

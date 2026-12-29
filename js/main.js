@@ -1,6 +1,6 @@
 // Starts Murmur, keeps the back gesture and the page in step, and makes it work without the internet.
 import { h, render, icon } from './ui.js'
-import { app, way, draw, draws, begin, prefs, isDark, player, narrator, say } from './app.js'
+import { app, way, draw, draws, begin, prefs, isDark, player, narrator, say, lower } from './app.js'
 import { whole, behind, sample } from './view.js'
 import { shape, wav, rate, silence } from './sound.js'
 import { pauseAfter } from './core.js'
@@ -14,9 +14,9 @@ const welcome = () => h('div.app', {}, h('main.page.welcome', {}, h('img', { src
   h('ol', {}, [['share', tr('Tap the Share button in Safari. It may be behind the ⋯ button.')], ['add', tr('Choose Add to Home Screen, then Add.')], ['books', tr('Open Murmur from its new icon and add your books there.')]].map(([i, t]) => h('li', {}, icon(i, 24), h('span', {}, t)))), h('button.plain', { type: 'button', onclick: () => prefs.here = true }, tr('Use it in Safari instead')), h('p.note', {}, tr('Books added in Safari stay in Safari.')), h('div.segments', {}, ['ENGLISH', 'ROMANIAN'].map(l => h('button', { type: 'button', class: prefs.language === l ? 'on' : 'off', onclick: () => prefs.language = l }, l === 'ENGLISH' ? 'English' : 'Română')))))
 
 // Each thing that lies over another is a step back in the browser's history, so the back swipe closes the top one.
-const depth = () => way.shelf.length * (way.tab === 0) + !!(way.stage || way.passage) + !!way.sheet + !!(way.menu || way.ask); let steps = 0, own = 0
+const depth = () => way.shelf.length * (way.tab === 0) + !!(way.stage || way.passage) + (way.stage === 'player' && way.page) + !!way.sheet + !!(way.menu || way.ask); let steps = 0, own = 0
 function follow() { const d = depth(); while (steps < d) history.pushState({ steps: ++steps }, ''); if (steps > d && !own) { own = 1; history.go(d - steps); steps = d } }
-addEventListener('popstate', () => { if (own) { own = 0; follow(); return } steps = Math.max(0, steps - 1); if (way.menu || way.ask) way.menu = way.ask = null; else if (way.sheet) way.sheet = null; else if (way.passage) way.passage = null; else if (way.stage) way.stage = null; else if (way.shelf.length) way.shelf.pop(); draw() })
+addEventListener('popstate', () => { if (own) { own = 0; follow(); return } steps = Math.max(0, steps - 1); if (way.menu || way.ask) way.menu = way.ask = null; else if (way.sheet) way.sheet = null; else if (way.passage) way.passage = null; else if (way.stage) lower(); else if (way.shelf.length) way.shelf.pop(); draw() })
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && steps) { e.preventDefault(); return history.back() } if (e.target.closest('input, textarea, button, a, canvas') || !player.book || e.metaKey || e.ctrlKey || way.sheet) return
   const f = { ' ': () => player.toggle(), ArrowLeft: () => player.skip(-1000 * prefs.skipBack), ArrowRight: () => player.skip(1000 * prefs.skipForward) }[e.key]; if (f) { e.preventDefault(); f() }

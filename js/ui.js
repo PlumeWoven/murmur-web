@@ -27,7 +27,7 @@ export function patch(el, v) {
 }
 const still = matchMedia('(prefers-reduced-motion: reduce)')
 /** What goes away may do so in its own time: out names the class that sees it off. */
-function leave(n) { const o = n._v?.p?.out; if (!o || still.matches || document.hidden) return n.remove(); n._leaving = true; n.inert = true; n.classList.add(o); setTimeout(() => n.remove(), 260) }
+function leave(n) { const o = n._v?.p?.out; if (typeof o === 'function') { n._leaving = true; n.inert = true; return o(n, () => n.remove()) } if (!o || still.matches || document.hidden) return n.remove(); n._leaving = true; n.inert = true; n.classList.add(o); setTimeout(() => n.remove(), 260) }
 export function render(root, v) { root._v ??= { p: {}, k: [] }; patch(root, v); while (queue.length) queue.shift()() }
 
 // ---- Icons, drawn for Murmur on a 24 by 24 grid.

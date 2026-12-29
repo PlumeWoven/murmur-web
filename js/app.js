@@ -15,7 +15,7 @@ export const prefs = new Proxy(kept, { set(o, k, v) { const was = o[k]; o[k] = v
 const systemDark = matchMedia('(prefers-color-scheme: dark)')
 export const isDark = () => prefs.appTheme === 'On' || prefs.appTheme === 'Auto' && systemDark.matches
 
-export const app = { books: null, marks: [], days: [], lists: [], passages: [], over: false, day: today(), downloads: [], importing: false, message: null, toast: null, recap: null, sample: 'off', way: { tab: 0, shelf: [], stage: null, passage: null, sheet: null, menu: null, ask: null } }
+export const app = { books: null, marks: [], days: [], lists: [], passages: [], over: false, day: today(), downloads: [], importing: false, message: null, toast: null, recap: null, sample: 'off', way: { tab: 0, shelf: [], stage: null, /** The player lies over the reading page. */ page: false, passage: null, sheet: null, menu: null, ask: null } }
 export const way = app.way
 let drawing = false, drawer = () => { }; export const draws = f => drawer = f
 export function draw() { if (drawing) return; drawing = true; const go = () => { drawing = false; drawer() }; document.hidden ? setTimeout(go, 200) : requestAnimationFrame(go) }
@@ -133,17 +133,19 @@ export async function addList(name, id) { const had = app.lists.find(l => l.name
 
 // ---- Going somewhere
 const clear = () => { way.sheet = way.menu = way.ask = null }
+/** Opens the player over what is there, and puts it down again to show that. */
+export const raise = () => { way.page = way.stage === 'reading'; way.stage = 'player' }, lower = () => { way.stage = way.stage === 'player' && way.page ? 'reading' : null; way.page = false }
 export async function load(id, play = false) { const b = book(id), s = await stuff(id); if (!b || !s) return false; if (!player.isOpen(id)) kept.lastBook = id, localStorage.prefs = JSON.stringify(kept); player.open(b, s, play); return true }
 /** The sound has to start inside the tap itself, so a book that isn't at hand yet still opens the player at once. */
-async function show(id, stage, f) { clear(); app.recap = null; if (player.isOpen(id)) { f(); way.passage = null; way.stage = stage; return draw() } unlock(); if (await load(id)) { f(); way.passage = null; way.stage = stage; draw() } }
+async function show(id, stage, f) { clear(); app.recap = null; if (player.isOpen(id)) { f(); way.passage = null; way.page = false; way.stage = stage; return draw() } unlock(); if (await load(id)) { f(); way.passage = null; way.page = false; way.stage = stage; draw() } }
 const unlock = () => { if (audio.paused) { audio.src = silence; audio.play().catch(() => { }) } }
 export const play = id => show(id, 'player', () => player.play()), read = id => show(id, 'reading', () => player.play())
 /** Reads on from any line of any book, with its text in view. */
 export const listen = (id, chunk, char) => show(id, 'reading', () => player.playFrom(chunk, char))
 export const jump = (id, chunk, ms = 0, stage = 'player') => show(id, stage, () => { player.jump(chunk, ms); player.play() })
 export const replay = id => show(id, 'player', () => { player.skip(-60_000); player.play() })
-export function details(id) { clear(); way.stage = way.passage = null; way.tab = 0; if (way.shelf.at(-1)?.book !== id) way.shelf.push({ book: id }); draw() }
-export function stop() { const was = player.playing, id = player.close(); way.stage = null; if (id) say(tr('Playback stopped'), tr('Undo'), () => load(id, was)) }
+export function details(id) { clear(); way.stage = way.passage = null; way.page = false; way.tab = 0; if (way.shelf.at(-1)?.book !== id) way.shelf.push({ book: id }); draw() }
+export function stop() { const was = player.playing, id = player.close(); way.stage = null; way.page = false; if (id) say(tr('Playback stopped'), tr('Undo'), () => load(id, was)) }
 
 // ---- Discover: one author after another for as long as the reader scrolls, new every day
 let feed = null, finding = false
