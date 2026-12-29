@@ -27,3 +27,23 @@ function attach(el) {
   // Letting go after a pull isn't also a tap on what happens to be underneath.
   el.addEventListener('click', e => { if (swallow && e.isTrusted) { e.stopPropagation(); e.preventDefault() } }, true)
 }
+
+/** Frosted glass for a panel: a tiny, blurred picture of the colours behind it, made once as it opens. A live blur would be worked out anew for every step the panel moves, and stutter on a phone. */
+export function frost(panel) {
+  const small = 10, w = Math.ceil(innerWidth / small), h = Math.ceil(innerHeight / small), c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }); c.width = w; c.height = h
+  const player = document.querySelector('.flight .player'), from = player ?? document.querySelector('.stage .reading') ?? [...document.querySelectorAll('.under .page:not([hidden])')].at(-1); if (!from) return
+  const seen = e => { const r = e.getBoundingClientRect(); return r.width && r.bottom > 0 && r.top < innerHeight ? [r.x / small, r.y / small, r.width / small, r.height / small] : null }, solid = s => s && !/, 0\)$|transparent/.test(s)
+  g.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--paper'); g.fillRect(0, 0, w, h)
+  // The page's own colour only tints the glass; pictures and buttons shine through as patches of light.
+  const patch = (e, a) => { const r = seen(e), k = r && getComputedStyle(e).backgroundColor; if (!r || !solid(k)) return; g.globalAlpha = a; g.fillStyle = k; g.beginPath(); g.roundRect(...r, Math.min(r[2], r[3]) / 2 * (r[3] < 9)); g.fill() }
+  if (player) { // The player is all one colour. Two pools of it keep the glass grey between them.
+    patch(player.querySelector('.wash'), .14); g.globalAlpha = .75; g.fillStyle = getComputedStyle(player.querySelector('.wash')).backgroundColor; for (const [x, y, r] of [[.1, .74, .2], [.94, .9, .24]]) { g.beginPath(); g.ellipse(x * w, y * h, r * w, r * w, 0, 0, 7); g.fill() }
+  }
+   for (const e of from.querySelectorAll('.lead, .top, .card.today')) patch(e, .6); for (const e of from.querySelectorAll('.play.large, .round, .solid.white, .tools')) patch(e, .8); g.globalAlpha = 1
+  for (const i of from.querySelectorAll('.cover img, .art img')) { const r = i.complete && i.naturalWidth && seen(i); if (r) try { g.drawImage(i, ...r) } catch { } }
+  const d = g.getImageData(0, 0, w, h), n = w * h; let a = Float32Array.from(d.data), b = new Float32Array(a.length)
+  const blur = (step, long, lines, next, r) => { for (let l = 0; l < lines; l++) for (let k = 0; k < 3; k++) { const at = i => (l * next + Math.min(long - 1, Math.max(0, i)) * step) * 4 + k; let s = 0; for (let i = -r; i <= r; i++) s += a[at(i)]; for (let i = 0; i < long; i++) { b[at(i)] = s / (2 * r + 1); s += a[at(i + r + 1)] - a[at(i - r)] } } [a, b] = [b, a] }
+  for (let t = 0; t < 3; t++) { blur(1, w, h, w, 3); blur(w, h, w, 1, 3) }
+  for (let i = 0; i < n; i++) { const m = (a[i * 4] + a[i * 4 + 1] + a[i * 4 + 2]) / 3; for (let k = 0; k < 3; k++) d.data[i * 4 + k] = m + (a[i * 4 + k] - m) * 1.35; d.data[i * 4 + 3] = 255 }
+  g.putImageData(d, 0, 0); const s = getComputedStyle(panel); panel.style.setProperty('--behind', `url(${c.toDataURL()}) left ${-panel.offsetLeft}px bottom ${-parseFloat(s.marginBottom)}px / ${w * small}px ${h * small}px no-repeat padding-box`)
+}

@@ -17,6 +17,8 @@ export const isDark = () => prefs.appTheme === 'On' || prefs.appTheme === 'Auto'
 
 export const app = { books: null, marks: [], days: [], lists: [], passages: [], over: false, day: today(), downloads: [], importing: false, message: null, toast: null, recap: null, sample: 'off', way: { tab: 0, shelf: [], stage: null, /** The player lies over the reading page. */ page: false, passage: null, sheet: null, menu: null, ask: null } }
 export const way = app.way
+/** While something moves, the clock's own redraws wait, so that nothing gets in its way. */
+let calm = 0; export const moving = ms => calm = performance.now() + ms
 let drawing = false, drawer = () => { }; export const draws = f => drawer = f
 export function draw() { if (drawing) return; drawing = true; const go = () => { drawing = false; drawer() }; document.hidden ? setTimeout(go, 200) : requestAnimationFrame(go) }
 export const book = id => app.books?.find(b => b.id === id), progress = b => b.progress ?? {}
@@ -174,7 +176,7 @@ export const myStreaks = () => streaks(app.days, app.day, (new Intl.Locale(navig
 function dayOf(date) { let d = app.days.find(d => d.date === date); if (!d) app.days.push(d = { date, ms: 0, books: {} }); return d }
 player.listened = (date, ms, id) => { const d = dayOf(date); d.ms += ms; d.books[id] = (d.books[id] ?? 0) + ms; db.put('days', d) }
 player.saving = (b, p) => { b.progress = p; store(b, p.at !== player._at); player._at = p.at; touched.now('place') }
-player.prefs = prefs; player.changed = () => { if (player.playing) app.recap = null; draw() }
+player.prefs = prefs; player.changed = tick => { if (player.playing) app.recap = null; if (!tick || performance.now() > calm) draw() }
 function appeared() {
   app.day = today(); db.put('days', dayOf(app.day)); narrator.warm(); if (app.recap || player.playing) return draw()
   const b = app.books.filter(b => b.progress?.started).sort((a, b) => b.progress.at - a.progress.at)[0], p = b?.progress; if (!p || p.finished || p.position < 60_000 || p.at === prefs.recapped || Date.now() - p.at < 6 * 3_600_000) return draw()
