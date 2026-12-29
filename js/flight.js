@@ -59,7 +59,7 @@ const parts = [['.player > .bar', .65, 0, -20], ['.what .by', .65, 1, 0], ['.abo
 function clear() { for (const e of el.querySelectorAll('.ghost, .plate, .wash, .tint, .player, .art img, .play.large, .shade, ' + parts.map(p => p[0]).join())) for (const k of ['transform', 'opacity', 'clipPath', 'borderRadius']) e.style[k] = ''; el.querySelector('.ghost').replaceChildren() }
 /** Where everything is in the bar and in the full player. */
 function measure() {
-  clear(); el.classList.add('flying'); const q = s => el.querySelector(s), box = e => e?.getBoundingClientRect(), all = box(el), b = bar(), ghost = q('.ghost'), B = b ? box(b) : new DOMRect(20, all.height - 140, all.width - 40, 56), img = q('.art img'), h1 = q('.what h1'), side = matchMedia('(orientation: landscape)').matches
+  clear(); el.classList.add('flying'); const q = s => el.querySelector(s), box = e => e?.getBoundingClientRect(), all = box(el), b = bar(), ghost = q('.ghost'), B = b ? box(b) : new DOMRect(20, all.height - 173, all.width - 40, 84), img = q('.art img'), h1 = q('.what h1'), side = matchMedia('(orientation: landscape)').matches
   document.documentElement.dataset.up = '1'; const o = at = { bar: b, W: all.width, H: all.height, B, wash: q('.wash'), tint: q('.tint'), plate: q('.plate'), page: q('.player'), ghost, img, shade: q('.shade'), I: img?.naturalWidth ? box(img) : null, big: q('.play.large'), words: [], parts: parts.flatMap(([s, ...k]) => [...el.querySelectorAll(s)].map(e => [e, ...k])) }; o.G = box(o.big); o.toGo = 0
   if (o.I) Object.assign(o.shade.style, { left: px(img.offsetLeft), top: px(img.offsetTop), width: px(o.I.width), height: px(o.I.height) })
   if (!b) return

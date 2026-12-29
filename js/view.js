@@ -170,7 +170,7 @@ function settings() {
 const skip = (forward, s, size, act) => button('icon', act, { 'aria-label': forward ? tr('Forward {0} seconds', s) : tr('Back {0} seconds', s), style: `width:${size + 16}px;height:${size + 16}px` }, skipIcon(forward, s, size))
 const playButton = (cls, size) => button('play ' + cls, () => P.toggle(), { 'aria-label': P.preparing ? tr('Preparing narration. Tap to pause.') : P.playing ? tr('Pause') : tr('Play') }, P.preparing ? wait('') : icon(P.playing ? 'pause' : 'play', size))
 const barText = b => h('span.col', {}, h('span.name', {}, b.title), h('span.small', { class: P.error ? 'bad' : '' }, P.error ?? (P.finished ? tr('Finished') : P.preparing && narrator.voice.state === 'getting' ? tr('Downloading the voice, {0}%', Math.floor(narrator.voice.share * 100)) : tr('{0} left', hm(P.duration - P.position)))))
-export const mini = () => { const b = P.book; return b && h('div.mini', { key: 'mini', style: `--c:${css(b.color)}`, out: 'fall', mount: el => flight.pulled(el, true) }, button('open', () => { A.raise(); draw() }, { 'aria-label': tr('Open player') }, cover(b, 30, 40, 3), barText(b)), skip(false, prefs.skipBack, 24, () => P.skip(-1000 * prefs.skipBack)), playButton('small', 22)) }
+export const mini = () => { const b = P.book; return b && h('div.mini', { key: 'mini', style: `--c:${css(b.color)}`, out: 'fall', mount: el => flight.pulled(el, true) }, button('open', () => { A.raise(); draw() }, { 'aria-label': tr('Open player') }, cover(b, 45, 60, 5), barText(b)), skip(false, prefs.skipBack, 30, () => P.skip(-1000 * prefs.skipBack)), playButton('small', 30)) }
 const returnButton = cls => solid(tr('Return to {0}', clock(P.left.position)), () => P.goBack(), { ico: 'undo', cls })
 let dragging = null
 function scrubber() {
