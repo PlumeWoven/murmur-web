@@ -7,7 +7,7 @@ import { split, estimate, genres, accent, ambient, fallback, css, dice, pick, sh
 import { readEpub, BookError, booksIn } from './epub.js'
 import { tr, language, written, capital } from './words.js'
 
-const standard = { sort: 'Recent', filters: [], lists: [], genres: [], appTheme: 'Auto', theme: 'Light', textSize: 2, highlight: 'Both', typeface: 'Literata', spacing: 'Normal#lines', skipBack: 15, skipForward: 30, progressInBook: false, sleepAtChapterEnd: false, lastBook: 0, depth: 0, warmth: 0, pauses: 'NORMAL', recapped: 0, language: 'ENGLISH', daily: null, recent: [], here: false }
+const standard = { sort: 'Recent', filters: [], lists: [], genres: [], appTheme: 'Auto', theme: 'Light', textSize: 2, highlight: 'Both', typeface: 'Literata', spacing: 'Normal#lines', skipBack: 15, skipForward: 30, progressInBook: false, playerBack: 'Black', sleepAtChapterEnd: false, lastBook: 0, depth: 0, warmth: 0, pauses: 'NORMAL', recapped: 0, language: 'ENGLISH', daily: null, recent: [], here: false }
 let own = {}; try { own = JSON.parse(localStorage.prefs ?? '{}') } catch { }
 const kept = { ...standard, ...own }
 /** The settings, kept as they change. */
