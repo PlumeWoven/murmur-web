@@ -156,7 +156,7 @@ export const artwork = { of: async () => null }
 export async function tellPhone() {
   try { if (navigator.audioSession) navigator.audioSession.type = P.playing ? 'playback' : 'auto' } catch { } if (!session) return
   session.playbackState = !P.book ? 'none' : P.playing ? 'playing' : 'paused'; if (!P.book) { session.metadata = null; shown = ''; return }
-  const c = P.chapter, key = P.book.id + '/' + c?.idx + '/' + P.book.look; if (key !== shown) { shown = key; const b = P.book, art = await artwork.of(b); if (P.book === b && shown === key) session.metadata = new MediaMetadata({ title: c?.title ?? b.title, artist: b.author, album: b.title, artwork: art ? [{ src: art, sizes: '1000x1000', type: 'image/jpeg' }] : [] }) }
+  const c = P.chapter, key = P.book.id + '/' + c?.idx + '/' + P.book.look + '/' + P.prefs.lockCover; if (key !== shown) { shown = key; const b = P.book, art = await artwork.of(b); if (P.book === b && shown === key) session.metadata = new MediaMetadata({ title: c?.title ?? b.title, artist: b.author, album: b.title, artwork: art ? [{ src: art, sizes: '1000x1000', type: art.slice(5, art.indexOf(';')) }] : [] }) }
   if (c) try { const d = P.long(c) / 1000; session.setPositionState({ duration: d, playbackRate: P.speed, position: clamp((P.position - P.start(c)) / 1000, 0, d) }) } catch { }
 }
 if (session) for (const [k, f] of Object.entries({ play: () => P.play(), pause: () => P.pause(), stop: () => P.pause(), seekbackward: d => P.skip(-1000 * (d.seekOffset || P.prefs.skipBack)), seekforward: d => P.skip(1000 * (d.seekOffset || P.prefs.skipForward)), seekto: d => { const c = P.chapter; if (c) P.seek(...P.locate(P.start(c) + d.seekTime * 1000)) } })) try { session.setActionHandler(k, f) } catch { }

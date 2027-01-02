@@ -7,7 +7,7 @@ import { split, estimate, genres, accent, ambient, fallback, css, dice, pick, sh
 import { readEpub, BookError, booksIn } from './epub.js'
 import { tr, language, written, capital } from './words.js'
 
-const standard = { sort: 'Recent', filters: [], lists: [], genres: [], appTheme: 'Auto', theme: 'Light', textSize: 2, highlight: 'Both', typeface: 'Literata', spacing: 'Normal#lines', skipBack: 15, skipForward: 30, progressInBook: false, playerBack: 'Black', sleepAtChapterEnd: false, lastBook: 0, depth: 0, warmth: 0, pauses: 'NORMAL', recapped: 0, language: 'ENGLISH', daily: null, recent: [], here: false }
+const standard = { sort: 'Recent', filters: [], lists: [], genres: [], appTheme: 'Auto', theme: 'Light', textSize: 2, highlight: 'Both', typeface: 'Literata', spacing: 'Normal#lines', skipBack: 15, skipForward: 30, progressInBook: false, playerBack: 'Black', lockCover: 'Colour', sleepAtChapterEnd: false, lastBook: 0, depth: 0, warmth: 0, pauses: 'NORMAL', recapped: 0, language: 'ENGLISH', daily: null, recent: [], here: false }
 let own = {}; try { own = JSON.parse(localStorage.prefs ?? '{}') } catch { }
 const kept = { ...standard, ...own }
 /** The settings, kept as they change. */
@@ -50,15 +50,15 @@ export function picture(b, kind) {
   const k = `${b.id}/${b.look}/${kind}`; if (pictures.has(k)) return pictures.get(k); pictures.set(k, '')
   db.get('covers', b.id).then(c => { if (!c) return; for (const x of ['small', 'big', 'light']) { const y = `${b.id}/${b.look}/${x}`; if (!pictures.get(y) && (x === kind || x !== 'big')) pictures.set(y, URL.createObjectURL(new Blob([c[x]], { type: 'image/jpeg' }))) } draw() }); return ''
 }
-/** The picture for the phone's lock screen: the whole cover, a little smaller, on a black square. The phone takes the colour behind everything from it, and hides the foot of a taller one behind its buttons. The last is kept, as chapters change with the screen off. */
+/** The picture for the phone's lock screen. The phone blurs it to fill everything behind, which no app can change; so the cover stands free with nothing around it, or in greys on black, which leaves the phone no colour to spread, or is left out, and the wallpaper shows. The last is kept, as chapters change with the screen off. */
 let framed = {}
 artwork.of = async b => {
-  const k = `${b.id}/${b.look}`; if (framed.k === k) return framed.art
+  const how = prefs.lockCover, k = `${b.id}/${b.look}/${how}`; if (how === 'None') return null; if (framed.k === k) return framed.art
   const bytes = await db.get('covers', b.id); if (!bytes) return null; const url = URL.createObjectURL(new Blob([bytes.big], { type: 'image/jpeg' }))
   try {
     const img = new Image(); await new Promise((yes, no) => { img.onload = yes; img.onerror = no; img.src = url })
-    const n = 1000, m = n * .9, f = m / Math.max(img.width, img.height), w = Math.round(img.width * f), t = Math.round(img.height * f), [c, x] = canvas(n, n); x.fillStyle = '#000'; x.fillRect(0, 0, n, n)
-    x.beginPath(); x.roundRect((n - w) / 2, (n - t) / 2, w, t, 20); x.clip(); x.imageSmoothingQuality = 'high'; x.drawImage(img, (n - w) / 2, (n - t) / 2, w, t); framed = { k, art: c.toDataURL('image/jpeg', .9) }; return framed.art
+    const n = 1000, m = n * .9, f = m / Math.max(img.width, img.height), w = Math.round(img.width * f), t = Math.round(img.height * f), [c, x] = canvas(n, n); if (how === 'Grey') { x.fillStyle = '#000'; x.fillRect(0, 0, n, n) }
+    x.beginPath(); x.roundRect((n - w) / 2, (n - t) / 2, w, t, 20); x.clip(); x.imageSmoothingQuality = 'high'; x.drawImage(img, (n - w) / 2, (n - t) / 2, w, t); if (how === 'Grey') { x.globalCompositeOperation = 'saturation'; x.fillStyle = '#808080'; x.fillRect(0, 0, n, n) } framed = { k, art: how === 'Grey' ? c.toDataURL('image/jpeg', .9) : c.toDataURL('image/png') }; return framed.art
   } catch { return null } finally { URL.revokeObjectURL(url) }
 }
 
