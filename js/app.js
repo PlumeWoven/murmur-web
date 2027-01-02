@@ -50,7 +50,17 @@ export function picture(b, kind) {
   const k = `${b.id}/${b.look}/${kind}`; if (pictures.has(k)) return pictures.get(k); pictures.set(k, '')
   db.get('covers', b.id).then(c => { if (!c) return; for (const x of ['small', 'big', 'light']) { const y = `${b.id}/${b.look}/${x}`; if (!pictures.get(y) && (x === kind || x !== 'big')) pictures.set(y, URL.createObjectURL(new Blob([c[x]], { type: 'image/jpeg' }))) } draw() }); return ''
 }
-artwork.of = async b => { const c = await db.get('covers', b.id); return c && new Promise(yes => { const r = new FileReader(); r.onload = () => yes(r.result); r.onerror = () => yes(null); r.readAsDataURL(new Blob([c.small], { type: 'image/jpeg' })) }) }
+/** The picture for the phone's lock screen: the whole cover, a little smaller, on a black square. The phone takes the colour behind everything from it, and hides the foot of a taller one behind its buttons. The last is kept, as chapters change with the screen off. */
+let framed = {}
+artwork.of = async b => {
+  const k = `${b.id}/${b.look}`; if (framed.k === k) return framed.art
+  const bytes = await db.get('covers', b.id); if (!bytes) return null; const url = URL.createObjectURL(new Blob([bytes.big], { type: 'image/jpeg' }))
+  try {
+    const img = new Image(); await new Promise((yes, no) => { img.onload = yes; img.onerror = no; img.src = url })
+    const n = 1000, m = n * .9, f = m / Math.max(img.width, img.height), w = Math.round(img.width * f), t = Math.round(img.height * f), [c, x] = canvas(n, n); x.fillStyle = '#000'; x.fillRect(0, 0, n, n)
+    x.beginPath(); x.roundRect((n - w) / 2, (n - t) / 2, w, t, 20); x.clip(); x.imageSmoothingQuality = 'high'; x.drawImage(img, (n - w) / 2, (n - t) / 2, w, t); framed = { k, art: c.toDataURL('image/jpeg', .9) }; return framed.art
+  } catch { return null } finally { URL.revokeObjectURL(url) }
+}
 
 const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d', { willReadFrequently: true })] }, jpeg = (c, q = .88) => new Promise(yes => c.toBlob(yes, 'image/jpeg', q))
 /** Shrinks in halves, so that small sizes stay clean. */
