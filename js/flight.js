@@ -113,6 +113,39 @@ export function pulled(e, small) {
   }; e.addEventListener('touchend', end); e.addEventListener('touchcancel', end)
 }
 
+// ---- A book's page, pulled down
+let tapped = null
+/** The row or card a book was opened from. */
+export const opened = e => { tapped = e }
+/** A page that was pulled away is simply gone; otherwise it leaves sideways. */
+export const slid = (e, done) => { if (e._down || still.matches || document.hidden) return done(); e.style.cssText = ''; e.classList.add('gone'); setTimeout(done, 260) }
+/** From its top, a page follows a finger down, a little smaller the further it goes. Let go, it shrinks into the cover it came from, or slides away if that is out of sight, or comes back. */
+export function shut(e, id) {
+  let y0 = null, x0 = 0, mine = false, trail = [], now = { x: 0, y: 0, k: 1, c: 0 }, a = now, z = now, I = null, away = false
+  const put = () => { const { x, y, k, c } = now, W = e.offsetWidth, H = e.offsetHeight, r = lerp(Math.min(1, y / 60) * 40, 8, c); e.style.transform = `translate3d(${px(x)},${px(y)},0) scale(${k.toFixed(4)})`; e.style.clipPath = I ? `inset(${px(I.y * c)} ${px((W - I.x - I.width) * c)} ${px((H - I.y - I.height) * c)} ${px(I.x * c)} round ${px(r)})` : `inset(0 round ${px(r)})` }
+  const clear = () => { e.style.transform = e.style.clipPath = e.style.pointerEvents = ''; e.classList.remove('pulling'); now = { x: 0, y: 0, k: 1, c: 0 } }
+  const s = spring(() => { now = { x: lerp(a.x, z.x, s.p), y: lerp(a.y, z.y, s.p), k: lerp(a.k, z.k, s.p), c: lerp(a.c, z.c, s.p) }; put() }, () => { if (!away) return clear(); if (!e.isConnected || e._leaving) return; e._down = true; way.shelf.pop(); draw() })
+  /** The same cover on the page beneath, if it can be seen. */
+  const home = () => {
+    if (id === undefined) return null; const all = [...e.parentNode.querySelectorAll(`:scope > .page:not([hidden]) [data-book="${id}"]`)].filter(x => !e.contains(x)), from = all.includes(tapped) ? [tapped] : all.reverse()
+    for (const x of from) { const r = x.querySelector('.cover img')?.getBoundingClientRect(); if (r?.width && r.bottom > 60 && r.top < innerHeight - 120) return r } return null
+  }
+  const free = () => way.tab === 0 && !way.stage && !way.passage && !way.sheet && !way.menu && !way.ask && !e.inert && !e._leaving && !s.on
+  e.addEventListener('touchstart', t => { mine = false; y0 = null; if (t.touches.length > 1 || e.scrollTop > 0 || !free() || t.target.closest('input, textarea')) return; y0 = t.touches[0].clientY; x0 = t.touches[0].clientX; trail = [] }, { passive: true })
+  e.addEventListener('touchmove', t => {
+    if (y0 === null) return; const y = t.touches[0].clientY, dx = t.touches[0].clientX - x0; let d = y - y0
+    // The page would begin to scroll with the first move, so that one is already taken.
+    if (!mine) { if (d <= 0 || Math.abs(dx) > d) { y0 = null; return } t.cancelable && t.preventDefault(); if (d < 8) return; mine = true; y0 = y; d = 0; const c = e.querySelector('.top > .cover img'); I = null; if (c?.naturalWidth) { const r = c.getBoundingClientRect(), o = e.getBoundingClientRect(); I = { x: r.x - o.x, y: r.y - o.y, width: r.width, height: r.height } } e.classList.add('pulling') }
+    t.cancelable && t.preventDefault(); trail.push([t.timeStamp, y]); if (trail.length > 6) trail.shift(); d = Math.max(0, d); const k = 1 - .3 * clamp(d / innerHeight); now = { x: (x0 + dx * .5) - x0 * k, y: d * .9, k, c: 0 }; if (!d) now.x = 0; put()
+  }, { passive: false })
+  const end = t => {
+    if (y0 === null || !mine) { y0 = null; return } y0 = null; mine = false; const b = trail[0], l = trail.at(-1), v = l && t.timeStamp - l[0] < 80 && l[0] > b[0] ? (l[1] - b[1]) / (l[0] - b[0]) * 1000 : 0
+    away = t.type !== 'touchcancel' && v > -300 && (now.y > innerHeight * .18 || v > 700 && now.y > 20); a = now; z = { x: 0, y: 0, k: 1, c: 0 }
+    if (away) { e.style.pointerEvents = 'none'; const C = I && home(); if (C) { const k = C.width / I.width, o = e.parentNode.getBoundingClientRect(); z = { x: C.x - o.x - I.x * k, y: C.y - o.y - I.y * k, k, c: 1 } } else z = { x: now.x, y: innerHeight + 20, k: now.k, c: 0 } }
+    s.p = 0; s.v = 0; s.go(1, clamp(Math.abs(v) / innerHeight, 0, 5))
+  }; e.addEventListener('touchend', end); e.addEventListener('touchcancel', end)
+}
+
 // ---- A passage between its card and its page
 /** The card that was tapped, until its page has come. */
 export const leaving = (card, key) => { from = still.matches ? null : { card, key, text: card.querySelector('.text') } }
