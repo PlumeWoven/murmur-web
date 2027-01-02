@@ -15,7 +15,7 @@ export const prefs = new Proxy(kept, { set(o, k, v) { const was = o[k]; o[k] = v
 const systemDark = matchMedia('(prefers-color-scheme: dark)')
 export const isDark = () => prefs.appTheme === 'On' || prefs.appTheme === 'Auto' && systemDark.matches
 
-export const app = { books: null, marks: [], days: [], lists: [], passages: [], over: false, day: today(), downloads: [], importing: false, message: null, toast: null, recap: null, sample: 'off', way: { tab: 0, shelf: [], stage: null, /** The player lies over the reading page. */ page: false, passage: null, sheet: null, menu: null, ask: null } }
+export const app = { books: null, marks: [], days: [], lists: [], passages: [], over: false, day: today(), downloads: [], importing: false, message: null, toast: null, /** Set where Murmur can renew itself: how far that is, and the act. */ update: null, recap: null, sample: 'off', way: { tab: 0, shelf: [], stage: null, /** The player lies over the reading page. */ page: false, passage: null, sheet: null, menu: null, ask: null } }
 export const way = app.way
 /** While something moves, the clock's own redraws wait, so that nothing gets in its way. */
 let calm = 0; export const moving = ms => calm = performance.now() + ms

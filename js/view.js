@@ -154,6 +154,12 @@ function syncing() {
   return part(h('div.line', {}, icon(s.problem && s.problem !== 'offline' ? 'info' : 'got', 22), h('span.col', {}, h('span', {}, s.problem && s.problem !== 'offline' ? tr('Not in step') : s.problem ? tr('Waiting for a connection') : tr('In step')), h('span.small.free', {}, s.problem ? problem(s.problem) : s.last ? ago(s.last) : tr('Connecting…')))), s.devices.length ? s.devices.map(d => h('div.line.apart', { key: d.id }, h('span', {}, d.name), h('span.small', {}, ago(d.at)))) : !s.problem && note(tr('No other device yet. Paste the same code there.')),
     h('div.line.apart', {}, solid(tr('Copy code'), () => navigator.clipboard?.writeText(theCode()).then(() => toast(tr('Copied')), () => { }), { ico: 'copy', cls: 'soft' }), button('plain', leave, {}, tr('Disconnect'))), note(tr('The code opens your synced notes and places. Paste it only into your own devices.')))
 }
+function updating() {
+  const u = app.update, s = u.state, busy = s === 'checking' || s === 'getting', wait = app.importing || app.downloads.length || narrator.voice.state === 'getting', made = new Date(self.FILES.made)
+  return part(h('span', {}, s === 'ready' ? tr('A new version is ready') : s === 'latest' ? tr('You have the newest version') : tr('Version')), h('span.small', {}, tr('This one is from {0}', written(made, { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }))),
+    solid(s === 'checking' ? tr('Checking…') : s === 'getting' ? tr('Updating…') : s === 'ready' ? tr('Update now') : tr('Check for updates'), u.go, { ico: 'get', cls: busy ? 'busy' : '', disabled: busy || wait }),
+    s === 'failed' ? h('p.wrong', { role: 'alert' }, tr('Murmur couldn’t update. Check the connection and try again.')) : note(wait ? tr('You can update once the downloads are done.') : tr('A new version is put in at once, and Murmur opens again. Your books, notes and progress stay.')))
+}
 function settings() {
   const v = narrator.voice, theme = t => { prefs.appTheme = t; if (t === 'On') prefs.theme = 'Dark'; else if (t === 'Off' && prefs.theme === 'Dark') prefs.theme = 'Light' }, plainVoice = !prefs.depth && !prefs.warmth && prefs.pauses === 'NORMAL'
   return [h('div.head', {}, h('h1', {}, tr('Settings'))),
@@ -165,6 +171,7 @@ function settings() {
   group(tr('Books'), button('way', A.choose, { disabled: app.importing }, h('span.col', {}, h('span', {}, tr('Add books')), h('span.small', {}, app.importing ? tr('Adding…') : tr('Choose EPUB files on this phone'))), icon('right', 18)), rule, part(note(app.sync?.on ? tr('Your books are kept only on this device. Deleting Murmur from the Home Screen deletes them too.') : tr('Your books, notes and progress are kept only on this device. Deleting Murmur from the Home Screen deletes them too.')))),
   group(tr('All your devices'), syncing()),
   group(tr('Skipping'), part(['Back', 'Forward'].map(k => [h('span', {}, tr(k + '#skip')), segments([5, 10, 15, 30], prefs['skip' + k], x => x + ' s', x => prefs['skip' + k] = x, x => tr('{0} {1} seconds', tr(k + '#skip'), x))]), note(tr('Used by the player and the lock screen.')))),
+  app.update && group(tr('Updates'), updating()),
   group(tr('About'), part(note(tr('Murmur reads with Phonon and the Spencer voice, sets books in Literata, Onest and Atkinson Hyperlegible, and looks words up in Open English WordNet.')), h('a.plain', { href: 'licenses/', target: '_blank', rel: 'noopener' }, tr('Licences'))))]
 }
 

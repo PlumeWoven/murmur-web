@@ -1,6 +1,6 @@
 // Starts Murmur, keeps the back gesture and the page in step, and makes it work without the internet.
 import { h, render, icon } from './ui.js'
-import { app, way, draw, draws, begin, prefs, isDark, player, narrator, say, lower } from './app.js'
+import { app, way, toast, draw, draws, begin, prefs, isDark, player, narrator, say, lower } from './app.js'
 import { whole, behind, sample } from './view.js'
 import { shape, wav, rate, silence } from './sound.js'
 import { pauseAfter } from './core.js'
@@ -43,8 +43,22 @@ if ('serviceWorker' in navigator && !location.search.includes('plain')) {
   let used = false; addEventListener('pointerdown', () => used = true, { once: true })
   // A new version steps in by itself, but never under someone's hands: only while Murmur has just been opened and nothing has been touched yet.
   let touched = false, left = 0, asked = false, looked = Date.now(); addEventListener('pointerdown', () => touched = true)
-  const renew = reg => { if (asked || touched || !reg.waiting || !navigator.serviceWorker.controller || document.hidden || player.playing || app.importing || app.downloads.length || way.sheet || narrator.voice.state === 'getting') return; asked = true; navigator.serviceWorker.addEventListener('controllerchange', () => { player.save(); location.reload() }, { once: true }); reg.waiting.postMessage('now') }
+  const step = (reg, first) => { asked = true; navigator.serviceWorker.addEventListener('controllerchange', () => { first?.(); player.save(); location.reload() }, { once: true }); reg.waiting.postMessage('now') }
+  const renew = reg => { if (reg.waiting && navigator.serviceWorker.controller && app.update && !['checking', 'getting'].includes(app.update.state)) tell('ready'); if (asked || touched || !reg.waiting || !navigator.serviceWorker.controller || document.hidden || player.playing || app.importing || app.downloads.length || way.sheet || narrator.voice.state === 'getting') return; step(reg) }
+  // The button in the settings: looks for a new version, fetches it and steps into it, whatever has been touched.
+  const tell = state => { app.update.state = state; draw() }, within = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(Error('too slow')), ms))])
+  const fetched = w => new Promise((yes, no) => { const see = () => w.state === 'installing' || (w.state === 'redundant' ? no(Error('not fetched')) : yes()); w.addEventListener('statechange', see); see() })
+  const update = async reg => {
+    if (['checking', 'getting'].includes(app.update.state)) return; const had = !!reg.waiting; tell('checking')
+    try {
+      try { await within(reg.update(), 20_000) } catch (e) { if (!had) throw e }
+      if (reg.installing) { tell('getting'); await within(fetched(reg.installing), 90_000) }
+      if (!reg.waiting) return tell('latest'); tell('getting'); player.pause(); step(reg, () => sessionStorage.renewed = 1)
+      setTimeout(() => tell('failed'), 15_000)
+    } catch (e) { console.info(e); tell('failed') }
+  }
   navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => {
+    app.update = { state: 'idle', go: () => update(reg) }; draw(); if (sessionStorage.renewed) { delete sessionStorage.renewed; toast(tr('Murmur is updated')) }
     renew(reg); reg.addEventListener('updatefound', () => { const w = reg.installing; w?.addEventListener('statechange', () => { if (w.state === 'installed') renew(reg) }) })
     document.addEventListener('visibilitychange', () => { if (document.hidden) { left = Date.now(); return } if (Date.now() - left > 300_000) { touched = false; renew(reg) } if (Date.now() - looked > 1_800_000) { looked = Date.now(); reg.update().catch(() => { }) } })
   }, e => console.warn(e))
